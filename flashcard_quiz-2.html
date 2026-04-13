@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RapidQuiz</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #eef2ff;
+      --card: #ffffff;
+      --accent: #1a56db;
+      --accent2: #e53e3e;
+      --text: #0f172a;
+      --muted: #94a3b8;
+      --border: #c7d7f5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.4;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 620px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 2.2rem;
+      letter-spacing: -1px;
+    }
+
+    header h1 span {
+      color: var(--accent);
+    }
+
+    .tag {
+      font-size: 0.65rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-bottom: 28px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+
+    /* Flashcard */
+    .card-wrap {
+      perspective: 1000px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 48px 36px;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      transition: transform 0.1s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .card-category {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      font-size: 0.6rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .card-number {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    .question-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    /* Choices */
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .choice-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.85rem;
+      padding: 14px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.2s, background 0.2s, transform 0.1s;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .choice-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+
+    .choice-btn.correct {
+      border-color: var(--accent);
+      background: rgba(26, 86, 219, 0.1);
+      color: var(--accent);
+    }
+
+    .choice-btn.wrong {
+      border-color: var(--accent2);
+      background: rgba(255, 92, 92, 0.1);
+      color: var(--accent2);
+    }
+
+    /* Feedback */
+    .feedback {
+      font-size: 0.82rem;
+      text-align: center;
+      min-height: 22px;
+      margin-bottom: 20px;
+      transition: opacity 0.3s;
+    }
+
+    .feedback.correct { color: var(--accent); }
+    .feedback.wrong { color: var(--accent2); }
+
+    /* Nav buttons */
+    .nav {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.1s, opacity 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Results screen */
+    .results {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 20px;
+    }
+
+    .results.show { display: flex; }
+
+    .score-display {
+      font-family: 'Syne', sans-serif;
+      font-size: 5rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .score-display span { color: var(--accent); }
+
+    .score-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .score-message {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .score-breakdown {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    .quiz-wrap { width: 100%; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card, .choices, .feedback { animation: fadeIn 0.3s ease both; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Rapid<span>Quiz</span></h1>
+    </header>
+
+    <!-- Quiz screen -->
+    <div class="quiz-wrap" id="quizWrap">
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span id="progressText">Question 1 of 8</span>
+          <span id="scoreText">Score: 0</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="card-wrap">
+        <div class="card" id="flashcard">
+          <span class="card-category" id="cardCategory">—</span>
+          <span class="card-number" id="cardNumber">01</span>
+          <p class="question-text" id="questionText">Loading...</p>
+        </div>
+      </div>
+
+      <div class="choices" id="choicesContainer"></div>
+
+      <div class="feedback" id="feedback"></div>
+
+      <div class="nav">
+        <button class="btn btn-secondary" id="prevBtn" onclick="prevQuestion()">← Back</button>
+        <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()" disabled>Next →</button>
+      </div>
+    </div>
+
+    <!-- Results screen -->
+    <div class="results" id="resultsScreen">
+      <div class="score-label">Your final score</div>
+      <div class="score-display" id="finalScore"><span>0</span> / 8</div>
+      <div class="score-message" id="scoreMessage">—</div>
+      <div class="score-breakdown" id="scoreBreakdown"></div>
+      <button class="btn btn-primary" style="width:100%; max-width:300px; margin-top:8px;" onclick="restartQuiz()">
+        ↺ Restart Quiz
+      </button>
+    </div>
+  </div>
+
+  <script>
+
+    // ============================================================
+    // PERSON A -- created the question data and overall structure
+    // ============================================================
+
+    // Person A came up with the idea of storing each question as
+    // an object inside a list (array). Each object holds the
+    // category, question text, four answer choices, and the
+    // correct answer. Person A also wrote all 8 geography questions.
+
+    var flashcards = [
+      {
+        category: "Capitals",
+        question: "What is the capital of France?",
+        choices: ["Berlin", "Madrid", "Paris", "Rome"],
+        answer: "Paris"
+      },
+      {
+        category: "Continents",
+        question: "Which is the largest continent by area?",
+        choices: ["Africa", "Asia", "Europe", "North America"],
+        answer: "Asia"
+      },
+      {
+        category: "Oceans",
+        question: "What is the largest ocean on Earth?",
+        choices: ["Atlantic", "Indian", "Arctic", "Pacific"],
+        answer: "Pacific"
+      },
+      {
+        category: "Countries",
+        question: "Which country has the most people in the world?",
+        choices: ["USA", "India", "Brazil", "Russia"],
+        answer: "India"
+      },
+      {
+        category: "Rivers",
+        question: "What is the longest river in the world?",
+        choices: ["Amazon", "Nile", "Mississippi", "Yangtze"],
+        answer: "Nile"
+      },
+      {
+        category: "Mountains",
+        question: "What is the tallest mountain in the world?",
+        choices: ["K2", "Mont Blanc", "Mount Everest", "Kilimanjaro"],
+        answer: "Mount Everest"
+      },
+      {
+        category: "Capitals",
+        question: "What is the capital of Australia?",
+        choices: ["Sydney", "Melbourne", "Canberra", "Brisbane"],
+        answer: "Canberra"
+      },
+      {
+        category: "Deserts",
+        question: "What is the largest hot desert in the world?",
+        choices: ["Gobi", "Sahara", "Arabian", "Kalahari"],
+        answer: "Sahara"
+      }
+    ];
+
+    // Person A also set up the variables that track the quiz state.
+    // currentIndex keeps track of which question is showing.
+    // score counts how many the user got right.
+    // answered prevents the user from clicking twice on one question.
+    var currentIndex = 0;
+    var score = 0;
+    var answered = false;
+
+    // These two arrays were Person A's idea to support going back.
+    // wasCorrect stores true or false for each question the user answered.
+    // wrongPick stores which wrong answer the user clicked (for highlighting).
+    var wasCorrect = [];
+    var wrongPick = [];
+
+
+    // ============================================================
+    // PERSON B -- wrote the functions that display the quiz
+    // ============================================================
+
+    // Person B wrote showQuestion() and showChoices().
+    // showQuestion() is the main function that updates everything
+    // on screen when the user moves to a new question.
+
+    function showQuestion() {
+      var card = flashcards[currentIndex];
+
+      // Put the question text and category onto the card
+      document.getElementById("cardCategory").textContent = card.category;
+      document.getElementById("cardNumber").textContent = (currentIndex + 1) + " / " + flashcards.length;
+      document.getElementById("questionText").textContent = card.question;
+
+      // Update the progress bar at the top
+      document.getElementById("progressText").textContent = "Question " + (currentIndex + 1) + " of " + flashcards.length;
+      document.getElementById("scoreText").textContent = "Score: " + score;
+      var percent = ((currentIndex + 1) / flashcards.length) * 100;
+      document.getElementById("progressFill").style.width = percent + "%";
+
+      // If the user already answered this question (they went back),
+      // set answered to true so the buttons stay disabled
+      if (wasCorrect[currentIndex] !== undefined) {
+        answered = true;
+      } else {
+        answered = false;
+      }
+
+      // Call showChoices to build the answer buttons
+      showChoices(card);
+
+      // Show the correct or wrong feedback if already answered
+      var fb = document.getElementById("feedback");
+      if (answered) {
+        if (wasCorrect[currentIndex]) {
+          fb.textContent = "✓ Correct!";
+          fb.className = "feedback correct";
+        } else {
+          fb.textContent = "✗ The answer was: " + card.answer;
+          fb.className = "feedback wrong";
+        }
+      } else {
+        fb.textContent = "";
+        fb.className = "feedback";
+      }
+
+      // Disable the Back button on the very first question
+      document.getElementById("prevBtn").disabled = (currentIndex === 0);
+
+      // Keep Next button locked until the user picks an answer
+      document.getElementById("nextBtn").disabled = !answered;
+
+      // On the last question, change the button label to "See Results"
+      if (currentIndex === flashcards.length - 1) {
+        document.getElementById("nextBtn").textContent = "See Results →";
+      } else {
+        document.getElementById("nextBtn").textContent = "Next →";
+      }
+    }
+
+    // Person B also wrote showChoices(), which loops through
+    // the 4 answer options and creates a button for each one.
+    // This is where the list (flashcards array) gets used directly.
+
+    function showChoices(card) {
+      var container = document.getElementById("choicesContainer");
+      container.innerHTML = ""; // wipe old buttons before adding new ones
+
+      // Loop through all 4 choices and make a button for each
+      for (var i = 0; i < card.choices.length; i++) {
+        var choice = card.choices[i];
+
+        var btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.textContent = choice;
+
+        // When the button is clicked, call checkAnswer with that choice
+        btn.onclick = function(picked) {
+          return function() { checkAnswer(picked); };
+        }(choice);
+
+        // If this question was already answered, color the buttons
+        if (answered) {
+          btn.disabled = true;
+          if (choice === card.answer) {
+            btn.classList.add("correct");
+          } else if (choice === wrongPick[currentIndex]) {
+            btn.classList.add("wrong");
+          }
+        }
+
+        container.appendChild(btn);
+      }
+    }
+
+
+    // ============================================================
+    // PERSON C -- wrote the answer checking and results logic
+    // ============================================================
+
+    // Person C wrote checkAnswer(), which runs when the user clicks
+    // an answer. It checks if they were right, updates the score,
+    // saves the result, and highlights the buttons.
+
+    function checkAnswer(picked) {
+      if (answered) return; // stop if they already answered
+      answered = true;
+
+      var correct = flashcards[currentIndex].answer;
+      var isRight = (picked === correct);
+
+      // Save whether this question was answered correctly
+      wasCorrect[currentIndex] = isRight;
+
+      // Add 1 to score if right, or save wrong pick for highlighting
+      if (isRight) {
+        score = score + 1;
+      } else {
+        wrongPick[currentIndex] = picked;
+      }
+
+      // Show the feedback text below the buttons
+      var fb = document.getElementById("feedback");
+      if (isRight) {
+        fb.textContent = "✓ Correct!";
+        fb.className = "feedback correct";
+      } else {
+        fb.textContent = "✗ The answer was: " + correct;
+        fb.className = "feedback wrong";
+      }
+
+      // Loop through all buttons and color them correct (blue) or wrong (red)
+      var buttons = document.querySelectorAll(".choice-btn");
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].disabled = true;
+        if (buttons[i].textContent === correct) {
+          buttons[i].classList.add("correct");
+        } else if (buttons[i].textContent === picked && !isRight) {
+          buttons[i].classList.add("wrong");
+        }
+      }
+
+      // Update the score counter and unlock the Next button
+      document.getElementById("scoreText").textContent = "Score: " + score;
+      document.getElementById("nextBtn").disabled = false;
+    }
+
+    // Person C wrote nextQuestion() and prevQuestion() for navigation.
+
+    function nextQuestion() {
+      if (currentIndex < flashcards.length - 1) {
+        currentIndex = currentIndex + 1;
+        showQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function prevQuestion() {
+      if (currentIndex > 0) {
+        currentIndex = currentIndex - 1;
+        showQuestion();
+      }
+    }
+
+    // Person C also wrote showResults(), which hides the quiz and
+    // displays the final score screen with a message.
+
+    function showResults() {
+      document.getElementById("quizWrap").style.display = "none";
+      document.getElementById("resultsScreen").classList.add("show");
+
+      var total = flashcards.length;
+      document.getElementById("finalScore").innerHTML = "<span>" + score + "</span> / " + total;
+
+      // Pick an encouraging message depending on how well they did
+      var message = "";
+      if (score === total) {
+        message = "Perfect score! 🏆";
+      } else if (score >= 6) {
+        message = "Great work! Almost there.";
+      } else if (score >= 4) {
+        message = "Solid effort. Keep studying!";
+      } else {
+        message = "Keep practicing — you'll get it!";
+      }
+
+      document.getElementById("scoreMessage").textContent = message;
+
+      var wrong = total - score;
+      document.getElementById("scoreBreakdown").innerHTML =
+        "Correct: " + score + " &nbsp;|&nbsp; Wrong: " + wrong + " &nbsp;|&nbsp; Total: " + total;
+    }
+
+
+    // ============================================================
+    // AI COLLABORATION -- restartQuiz() was written with AI help
+    // ============================================================
+
+    // We asked an AI assistant how to fully reset a quiz without
+    // refreshing the page. The AI suggested resetting all variables
+    // back to their starting values and clearing the saved arrays.
+    // We used that idea and wrote the function ourselves below.
+
+    function restartQuiz() {
+      currentIndex = 0;
+      score = 0;
+      answered = false;
+      wasCorrect = [];
+      wrongPick = [];
+
+      // Show the quiz again and hide the results screen
+      document.getElementById("quizWrap").style.display = "block";
+      document.getElementById("resultsScreen").classList.remove("show");
+
+      showQuestion();
+    }
+
+
+    // ============================================================
+    // START -- load the first question when the page opens
+    // ============================================================
+    showQuestion();
+
+  </script>
+</body>
+</html>
